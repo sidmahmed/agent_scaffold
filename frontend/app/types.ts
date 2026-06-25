@@ -8,6 +8,10 @@ export type ChatResponse = {
   response: string;
 };
 
+export type ChatStreamChunk = {
+  content: string;
+};
+
 export type ChatMessage = {
   role: string;
   content: string;

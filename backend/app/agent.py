@@ -1,3 +1,4 @@
+from collections.abc import Iterator
 from functools import lru_cache
 
 from langchain.agents import create_agent
@@ -30,6 +31,23 @@ def run_agent(session_id: str, message: str) -> str:
         config={"configurable": {"thread_id": session_id}},
     )
     return result["messages"][-1].content
+
+
+def stream_agent(session_id: str, message: str) -> Iterator[str]:
+    agent = get_agent()
+    for event in agent.stream_events(
+        {"messages": [{"role": "user", "content": message}]},
+        config={"configurable": {"thread_id": session_id}},
+        version="v3",
+    ):
+        if event.get("method") != "messages":
+            continue
+        payload, _metadata = event["params"]["data"]
+        if payload.get("event") != "content-block-delta":
+            continue
+        delta = payload.get("delta", {})
+        if delta.get("type") == "text-delta":
+            yield delta["text"]
 
 
 def get_history(session_id: str) -> list[dict[str, str]]:

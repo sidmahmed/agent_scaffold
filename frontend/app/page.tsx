@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { ChatRequest, ChatResponse } from "./types";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { streamChat } from "./stream";
 
 type Message = {
   role: "user" | "assistant";
@@ -25,32 +27,36 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
 
+  function appendToLastMessage(text: string) {
+    setMessages((prev) => {
+      const next = [...prev];
+      const last = next[next.length - 1];
+      next[next.length - 1] = { ...last, content: last.content + text };
+      return next;
+    });
+  }
+
   async function sendMessage() {
     const text = input.trim();
     if (!text || loading) return;
 
-    setMessages((prev) => [...prev, { role: "user", content: text }]);
+    setMessages((prev) => [
+      ...prev,
+      { role: "user", content: text },
+      { role: "assistant", content: "" },
+    ]);
     setInput("");
     setLoading(true);
 
     try {
-      const requestBody: ChatRequest = { session_id: getSessionId(), message: text };
-      const res = await fetch(`${API_URL}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(requestBody),
-      });
-      if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-      const data: ChatResponse = await res.json();
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: data.response },
-      ]);
+      for await (const chunk of streamChat(API_URL, {
+        session_id: getSessionId(),
+        message: text,
+      })) {
+        appendToLastMessage(chunk);
+      }
     } catch {
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: "Something went wrong. Is the backend running?" },
-      ]);
+      appendToLastMessage("Something went wrong. Is the backend running?");
     } finally {
       setLoading(false);
     }
@@ -76,14 +82,19 @@ export default function Home() {
                   : "self-start bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-50"
               }`}
             >
-              {m.content}
+              {m.role === "assistant" ? (
+                m.content ? (
+                  <div className="prose prose-sm dark:prose-invert max-w-none [&>*:first-child]:mt-0 [&>*:last-child]:mb-0">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+                  </div>
+                ) : (
+                  <span className="text-zinc-500">Thinking…</span>
+                )
+              ) : (
+                m.content
+              )}
             </div>
           ))}
-          {loading && (
-            <div className="self-start rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-500 dark:bg-zinc-800">
-              Thinking…
-            </div>
-          )}
         </div>
 
         <form
