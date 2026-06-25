@@ -36,6 +36,8 @@ frontend/
 Backend (run from `backend/`):
 - `uv sync` — install dependencies
 - `uv run uvicorn app.main:app --reload` — run dev server (http://localhost:8000)
+- `uv run pytest` — run tests
+- `uv run ruff check .` — lint (add `--fix` to autofix)
 - `uv add <package>` — add a dependency
 
 Frontend (run from `frontend/`):

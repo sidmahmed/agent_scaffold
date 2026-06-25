@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { ChatRequest, ChatResponse } from "./types";
 
 type Message = {
   role: "user" | "assistant";
@@ -33,13 +34,14 @@ export default function Home() {
     setLoading(true);
 
     try {
+      const requestBody: ChatRequest = { session_id: getSessionId(), message: text };
       const res = await fetch(`${API_URL}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ session_id: getSessionId(), message: text }),
+        body: JSON.stringify(requestBody),
       });
       if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-      const data = await res.json();
+      const data: ChatResponse = await res.json();
       setMessages((prev) => [
         ...prev,
         { role: "assistant", content: data.response },
